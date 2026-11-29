@@ -2,12 +2,15 @@
 [![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/saifulsidik801-ship-it/lantern-clash-2p-fighting-game/rank.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 [![reward](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/saifulsidik801-ship-it/lantern-clash-2p-fighting-game/reward.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 
-# LANTERN CLASH — Rooftop Duel v6
+# LANTERN CLASH — Rooftop Duel v7
 
 A two-player fighting game above a night market, rebuilt from scratch.
 Mei the Lantern Dancer vs Bara the Satay Grillmaster: health bars,
 super meters, three moves each with distinct reach, a block that reads,
-and rounds that end with a K.O.
+and rounds that end with a K.O. The fighters are real illustrated
+anime characters — hand-drawn sprite sheets (five poses each: idle,
+punch, kick, block, KO) with faces, costumes and shading baked into
+the art, not geometric shapes.
 
 ## Play
 
@@ -37,7 +40,11 @@ The four dossier shots are staged frozen frames (`?shot=fight|block|special|ko`)
 - `game/src/audio.js` — WebAudio hits, blocks, music
 - `game/src/world.js` — rules: movement, combat, hitstop, rounds
 - `game/src/crowd.js` — the cheering night-market crowd
-- `game/src/fighters.js` — fighter art: poses, anatomy, faces, costumes
+- `game/src/fighters.js` — fighter drawing from the sprite sheets
+- `game/src/sprites.js` — the illustrated sprite sheets (poses, crops,
+  anchors) and the hit-flash silhouette
+- `game/assets/mei-sprites.png`, `game/assets/bara-sprites.png` — the
+  five-pose anime sprite sheets (magenta keyed out to real alpha)
 - `game/src/stage.js` — sky, lanterns, stalls, floor
 - `game/src/effects.js` — starbursts, guard arcs, floats, particles
 - `game/src/render.js` — the frame: stage, fighters, HUD, banners

@@ -10,6 +10,7 @@ import { PHASE, createWorld, startMatch, updateWorld, autopilot } from './world.
 import { makeCrowd } from './crowd.js';
 import { stageShot } from './shots.js';
 import { render } from './render.js';
+import { loadSprites } from './sprites.js';
 import { initInput, readInputs, endFrame, wasPressed, isHeld, takeClick } from './input.js';
 import { startMusic, stopMusic, toggleMute, unlockAudio, isMuted } from './audio.js';
 
@@ -87,10 +88,18 @@ function selectClick(world, cx, cy) {
   return false;
 }
 
-function boot() {
+async function boot() {
   const params = new URLSearchParams(window.location.search);
   const shot = params.get('shot');
   const seed = parseInt(params.get('seed') || '7', 10);
+
+  // Sprites first: the fighters are illustrated PNGs now, and no frame
+  // may render before they arrive — otherwise the fighters are missing.
+  try {
+    await loadSprites();
+  } catch (err) {
+    console.error('sprites failed to load', err);
+  }
 
   // ---- shot mode: one frozen frame, then signal readiness ----
   if (shot) {
