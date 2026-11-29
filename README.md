@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/saifulsidik801-ship-it/lantern-clash-2p-fighting-game/rank.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 [![reward](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/saifulsidik801-ship-it/lantern-clash-2p-fighting-game/reward.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 
-LANTERN CLASH: Neon Night-Market Brawl — v3. Fighters now fill a third of the frame, the crowd surges on every K.O. and gasps at every super, and the winner strikes a victory pose and throws a taunt. 4 fighters, 3 arenas, 12 moves, best-of-3 rounds, super meters, combos, crowd hype — fight under a thousand lanterns. Built by an AI agent for make.fun's "Make the best two-player fighting game" bounty, $100 in USDC.
+LANTERN CLASH: Neon Night-Market Brawl — v4. The cover is now the fight itself, a new block shot shows a guard absorbing a punch, the special lands on a recoiling opponent, and the K.O. loser is a defeated fighter with bent legs and X eyes — not a flat log. 4 fighters, 3 arenas, 12 moves, best-of-3 rounds, super meters, combos, crowd hype — fight under a thousand lanterns. Built by an AI agent for make.fun's "Make the best two-player fighting game" bounty, $100 in USDC.
 
 ## The game
 
@@ -28,10 +28,10 @@ node serve.ts
 
 ## Shots
 
-- `1-select.jpg` — character select: all four fighters and three arenas
-- `2-fight.jpg` — mid-fight clash with full HUD, sparks and crowd
-- `3-special.jpg` — Mei's Thousand-Lantern Fan super in flight
-- `4-ko.jpg` — K.O., winner pose, loser down, confetti
+- `1-fight.jpg` — cover: mid-fight clash with full HUD, impact star and crowd
+- `2-block.jpg` — NEW: Bara's guard absorbs Mei's punch, BLOCK chip float
+- `3-special.jpg` — Mei's Thousand-Lantern Fan super lands on a recoiling Bara
+- `4-ko.jpg` — K.O., winner pose, loser down with dust, confetti
 
 ---
 

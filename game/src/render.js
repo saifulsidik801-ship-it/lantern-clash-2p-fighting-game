@@ -138,14 +138,16 @@ function drawArena(ctx, world) {
   sky.addColorStop(1, a.sky[2]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, VIEW_W, GROUND_Y + 2);
-  // Moon + stars.
+  // Moon + stars. v4: the moon moved out of the HUD panel (it sat on
+  // Bara's name text) to the open sky at (290, 200), clear of the banner
+  // pill, the fighters, and the "3 HITS" text.
   ctx.fillStyle = '#fff8dc';
   ctx.beginPath();
-  ctx.arc(1080, 92, 34, 0, Math.PI * 2);
+  ctx.arc(290, 200, 22, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = a.sky[0];
   ctx.beginPath();
-  ctx.arc(1066, 84, 30, 0, Math.PI * 2);
+  ctx.arc(281, 195, 19, 0, Math.PI * 2);
   ctx.fill();
   for (let i = 0; i < 40; i++) {
     ctx.fillStyle = `rgba(255,255,255,${0.3 + ((i * 7) % 10) / 18})`;
@@ -275,6 +277,39 @@ function drawFighter(ctx, world, p, other) {
     ctx.beginPath();
     ctx.arc(dir * h * 0.46, -16 * S, 15 * S, Math.PI, 0);
     ctx.fill();
+    // v4: the loser reads as a defeated fighter, not a flat log — bent legs
+    // kicking up from the tail end, one arm flopped across the body, an
+    // accent sash stripe, and X eyes on the face.
+    ctx.strokeStyle = def.dark;
+    ctx.lineWidth = 11 * S;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-dir * h * 0.40, -10 * S);
+    ctx.lineTo(-dir * h * 0.52, -36 * S);
+    ctx.lineTo(-dir * h * 0.60, -8 * S);
+    ctx.moveTo(-dir * h * 0.40, -8 * S);
+    ctx.lineTo(-dir * h * 0.62, -4 * S);
+    ctx.stroke();
+    ctx.strokeStyle = def.skin;
+    ctx.lineWidth = 9 * S;
+    ctx.beginPath();
+    ctx.moveTo(0, -14 * S);
+    ctx.lineTo(dir * 34 * S, -4 * S);
+    ctx.stroke();
+    ctx.fillStyle = def.accent;
+    ctx.fillRect(-h * 0.08, -26 * S, 12 * S, 26 * S);
+    ctx.strokeStyle = '#1a1a1a';
+    ctx.lineWidth = 2.5 * S;
+    for (const ex of [-6 * S, 6 * S]) {
+      const ecx = dir * h * 0.46 + ex;
+      const ecy = -14 * S;
+      ctx.beginPath();
+      ctx.moveTo(ecx - 3.5 * S, ecy - 3.5 * S);
+      ctx.lineTo(ecx + 3.5 * S, ecy + 3.5 * S);
+      ctx.moveTo(ecx + 3.5 * S, ecy - 3.5 * S);
+      ctx.lineTo(ecx - 3.5 * S, ecy + 3.5 * S);
+      ctx.stroke();
+    }
     ctx.fillStyle = '#ffd166';
     for (let i = 0; i < 3; i++) {
       const a = t * 2 + i * 2.1;
@@ -433,10 +468,25 @@ function drawFighter(ctx, world, p, other) {
     ctx.moveTo(0, armY);
     ctx.lineTo(dir * 20 * S, armY - 12 * S);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(159,216,255,0.7)';
-    ctx.lineWidth = 3;
+    // v4: bigger, brighter guard arc (34·S, #bfe6ff) so the block reads at
+    // contact-sheet scale, plus a white impact dot where the attack lands.
+    ctx.strokeStyle = '#bfe6ff';
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(dir * 26 * S, armY - 12 * S, 26 * S, -1.2, 1.2);
+    ctx.arc(dir * 26 * S, armY - 12 * S, 34 * S, -1.2, 1.2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(dir * 55, armY - 4 * S, 5 * S, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (p.state === 'attack' && p.attack === 'special') {
+    // v4: special throw — both arms thrust forward. (The fan itself is the
+    // projectile in flight; the rear-hand prop stays where it is.)
+    ctx.beginPath();
+    ctx.moveTo(0, armY);
+    ctx.lineTo(dir * 30 * S, armY - 6 * S);
+    ctx.moveTo(0, armY);
+    ctx.lineTo(dir * 26 * S, armY + 14 * S);
     ctx.stroke();
   } else {
     ctx.beginPath();
@@ -527,6 +577,20 @@ function drawProjectiles(ctx, world) {
     ctx.beginPath();
     ctx.arc(pr.x, pr.y, pr.radius + 6 + Math.sin(world.time * 20) * 3, 0, Math.PI * 2);
     ctx.stroke();
+    // v4: spiked fan/shuriken rim — 8 triangular spikes in accent color at
+    // radius·1.5, so the projectile reads as a thrown weapon, not a disc.
+    ctx.fillStyle = pr.accent;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + world.time * 6;
+      const sx = pr.x + Math.cos(a) * pr.radius * 1.5;
+      const sy = pr.y + Math.sin(a) * pr.radius * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(a) * 10, sy + Math.sin(a) * 10);
+      ctx.lineTo(sx + Math.cos(a + 0.35) * 4, sy + Math.sin(a + 0.35) * 4);
+      ctx.lineTo(sx + Math.cos(a - 0.35) * 4, sy + Math.sin(a - 0.35) * 4);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
@@ -655,7 +719,7 @@ function drawHUD(ctx, world) {
     const fw = (470 * p.meter) / 100;
     if (flip) rr(ctx, x + 470 - fw, 128, fw, 8, 4); else rr(ctx, x, 128, fw, 8, 4);
     ctx.fill();
-    ctx.font = 'bold 11px monospace';
+    ctx.font = 'bold 12px monospace';
     ctx.textBaseline = 'middle';
     if (p.meter >= 50) {
       ctx.fillStyle = '#ffd166';
@@ -702,24 +766,25 @@ function drawHUD(ctx, world) {
   ctx.fillStyle = world.crowdHype > 0.8 ? '#ff4d6d' : '#ffd166';
   rr(ctx, 1152, 258, 100 * world.crowdHype, 10, 5);
   ctx.fill();
-  // Move panels.
+  // Move panels. v4: taller (84px) with 13px text so the moves stay
+  // legible when the contact sheet shrinks the shot.
   const movePanel = (x, p, flip) => {
-    rr(ctx, x, 592, 300, 68, 8);
+    rr(ctx, x, 580, 300, 84, 8);
     ctx.fillStyle = 'rgba(8,6,24,0.6)';
     ctx.fill();
     ctx.fillStyle = '#ffd166';
-    ctx.font = 'bold 11px monospace';
+    ctx.font = 'bold 13px monospace';
     ctx.textAlign = flip ? 'right' : 'left';
     const tx = flip ? x + 274 : x + 10;
-    ctx.fillText(`${p.def.name} MOVES · REACH`, tx, 612);
+    ctx.fillText(`${p.def.name} MOVES · REACH`, tx, 600);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '11px monospace';
+    ctx.font = '13px monospace';
     const lines = [
       `${p.def.moves.punch.name} ${p.def.moves.punch.range}px`,
       `${p.def.moves.kick.name} ${p.def.moves.kick.range}px`,
       `${p.def.moves.special.name} ${p.def.moves.special.range}px`,
     ];
-    lines.forEach((line, i) => ctx.fillText(line, tx, 630 + i * 16));
+    lines.forEach((line, i) => ctx.fillText(line, tx, 620 + i * 17));
   };
   movePanel(16, a, false);
   movePanel(964, b, true);
