@@ -1,102 +1,130 @@
-// LANTERN CLASH — shots: the four screenshot scenes. Each one plays the REAL
-// rules forward from a fresh world with the autopilot driving both fighters,
-// so every frame is what a short game really looks like — and the same seed
-// always gives the same frame. No composited or borrowed images anywhere.
-//   ?shot=select  — character select, all 4 fighters + 3 arenas
-//   ?shot=fight   — mid-fight clash, full HUD, sparks, crowd
-//   ?shot=special — a super move unleashed, projectile in flight
-//   ?shot=ko      — K.O. banner, winner pose, loser down, confetti
-import { ARENAS, FIGHTERS, STEP } from './config.js';
-import { PHASE, autopilot, createWorld, startMatch, updateWorld } from './world.js';
+// shots.js — LANTERN CLASH v3 staged screenshot scenes
+// Each shot freezes one readable moment. The stage is deterministic: every
+// staged value is forced after a seeded autopilot run, so the same seed always
+// produces the same frame. Shots run MEI (P1, left) vs BARA (P2, right) in the
+// NIGHT MARKET arena, seed 7 — the same cast as v2, restaged for the bigger
+// fighters (wider stances, a real impact frame, a clean super banner).
+//
+// v3 staging notes:
+//   * fight: the fighters stand further apart (480 / 800) because two 240px
+//     bodies at the v2 gap (560 / 700) would overlap. BARA is caught in a
+//     'hit' recoil instead of both fighters attacking — the frame reads as
+//     "a heavy hit just landed", with a starburst at the contact point.
+//   * special: wider stance (380 / 900) for the same reason; the banner is
+//     Mei's own special, THOUSAND-LANTERN FAN, drawn by the new sky pill.
+//   * ko: the winner is forced into the 'win' victory pose; the loser is down.
 
+import { PHASE, createWorld, startMatch, updateWorld, autopilot, spawnHitSpark, addFloat, stepParticles } from './world.js';
+import { STEP } from './config.js';
+
+// stepWithAI(world, seconds) — run the sim with both fighters on autopilot.
 function stepWithAI(world, seconds) {
-  const frames = Math.round(seconds / STEP);
-  for (let i = 0; i < frames; i++) {
-    const a = world.fighters[0]; const b = world.fighters[1];
-    const ia = autopilot(world, a, b, world.time);
-    const ib = autopilot(world, b, a, world.time);
-    updateWorld(world, [ia, ib], STEP);
-    if (world.phase === PHASE.MATCH_END) break;
+  const steps = Math.round(seconds / STEP);
+  for (let i = 0; i < steps; i++) {
+    const [a, b] = world.fighters;
+    world.cpuA = autopilot(world, a, b);
+    world.cpuB = autopilot(world, b, a);
+    updateWorld(world, STEP);
   }
 }
 
-export function stageShot(name, seed) {
+// stageShot(name, seed) — build the world for one screenshot.
+export function stageShot(name, seed = 7) {
   const world = createWorld(seed);
-  world.arenaList = ARENAS;
-  world.allFighters = FIGHTERS;
   if (name === 'select') {
     world.phase = PHASE.SELECT;
     world.sel = [0, 1];
     world.arenaSel = 0;
     world.mode = '2P';
-    return { world, phase: PHASE.SELECT };
+    return world;
   }
-  // fight scenes: Mei vs Bara in the Night Market, best of 3, round 1.
-  world.fighterDefs = [FIGHTERS[0], FIGHTERS[1]];
-  world.arena = ARENAS[0];
-  world.arenaSel = 0;
-  world.mode = '2P';
+
   startMatch(world);
+
   if (name === 'fight') {
     stepWithAI(world, 7.5);
-    // make sure the frame shows a clash: pull them close and force a punch trade
-    const [a, b] = world.fighters;
     if (world.phase === PHASE.FIGHT) {
-      a.x = 560; b.x = 700; a.y = 596; b.y = 596;
-      a.state = 'attack'; a.stateT = 0.12; a.attack = 'punch'; a.attackHasHit = false;
-      b.state = 'attack'; b.stateT = 0.10; b.attack = 'kick'; b.attackHasHit = false;
-      a.hp = 78; b.hp = 71; a.meter = 62; b.meter = 44; a.combo = 3; a.comboTimer = 2;
-      world.timer = 47; world.crowdHype = 0.85;
-      world.particles.push(
-        { x: 630, y: 430, vx: 120, vy: -80, life: 0.3, max: 0.3, size: 5, color: '#ffd166', kind: 'spark' },
-        { x: 640, y: 440, vx: -140, vy: -60, life: 0.3, max: 0.3, size: 4, color: '#fff3b0', kind: 'spark' },
-        { x: 620, y: 420, vx: 60, vy: -140, life: 0.3, max: 0.3, size: 4, color: '#ff8c42', kind: 'spark' },
-      );
-      world.floats.push({ x: 640, y: 380, text: '-10', color: '#ffd166', life: 0.8, max: 0.8, big: true });
-      world.banner = ''; world.bannerT = 9;
+      const [a, b] = world.fighters;
+      // Wide stance for the bigger bodies; a clean heavy punch landing.
+      a.x = 480; b.x = 800; a.y = 596; b.y = 596;
+      a.state = 'attack'; a.stateT = 0.12; a.attack = 'punch';
+      b.state = 'hit'; b.stateT = 0.08; b.flash = 0.18;
+      a.hp = 78; b.hp = 71; a.meter = 62; b.meter = 44;
+      a.combo = 3; a.comboTimer = 2;
+      world.timer = 47;
+      world.crowdHype = 0.85;
+      // Impact frame: starburst + spark burst + big damage number at the
+      // contact point on Bara's chest.
+      spawnHitSpark(world, 770, 460, true);
+      addFloat(world, 770, 388, '-14', true, '#ffd166');
+      world.banner = '';
+      world.bannerT = 9;
     }
-    return { world, phase: world.phase };
+    return world;
   }
+
   if (name === 'special') {
     stepWithAI(world, 5);
-    const [a, b] = world.fighters;
     if (world.phase === PHASE.FIGHT) {
-      a.x = 420; b.x = 860; a.y = 596; b.y = 596;
+      const [a, b] = world.fighters;
+      a.x = 380; b.x = 900; a.y = 596; b.y = 596;
       a.meter = 50; b.meter = 80; a.hp = 84; b.hp = 66;
-      a.state = 'attack'; a.stateT = 0.3; a.attack = 'special'; a.attackHasHit = true;
+      a.state = 'attack'; a.stateT = 0.3; a.attack = 'special';
+      a.attackHasHit = true;
       a.combo = 2; a.comboTimer = 2;
-      world.timer = 52; world.crowdHype = 0.95;
-      world.projectiles.push({
-        owner: 0, x: 640, y: 470, vx: 620, dmg: 18, life: 0.9, radius: 26,
-        color: a.def.color, accent: a.def.accent, name: a.def.special.name,
-      });
+      world.timer = 52;
+      world.crowdHype = 0.95;
+      // Mei's fan projectile mid-flight, with a spark trail behind it.
+      world.projectiles = [{
+        owner: 0, x: 640, y: 470, vx: 620, dmg: 18, life: 0.9,
+        radius: 26, color: '#ff4d6d', accent: '#ffd166', name: 'Thousand-Lantern Fan',
+      }];
       for (let i = 0; i < 16; i++) {
         world.particles.push({
+          kind: 'spark',
           x: 420 + world.rng() * 220, y: 420 + world.rng() * 120,
-          vx: (world.rng() - 0.5) * 200, vy: (world.rng() - 0.5) * 200,
-          life: 0.4, max: 0.4, size: 3 + world.rng() * 4, color: a.def.accent, kind: 'spark',
+          vx: (world.rng() - 0.5) * 120, vy: -40 - world.rng() * 80,
+          life: 0.4 + world.rng() * 0.25, max: 0.65,
+          size: 3 + world.rng() * 4,
+          color: ['#ffd166', '#fff3b0', '#ff8c42', '#ffffff'][Math.floor(world.rng() * 4)],
         });
       }
-      world.banner = a.def.special.name.toUpperCase(); world.bannerSub = 'SUPER MOVE · 50 METER'; world.bannerT = 0.5;
+      // The banner is Mei's special — drawn by the sky pill, never over the
+      // stalls or the fighters.
+      world.banner = 'THOUSAND-LANTERN FAN';
+      world.bannerSub = 'SUPER MOVE · 50 METER';
+      world.bannerT = 0.5;
     }
-    return { world, phase: world.phase };
+    return world;
   }
-  // ko: play until someone wins a round, then hold the KO frame
-  let guard = 0;
-  while (world.phase !== PHASE.ROUND_END && world.phase !== PHASE.MATCH_END && guard < 60 * 120) {
-    const a = world.fighters[0]; const b = world.fighters[1];
-    updateWorld(world, [autopilot(world, a, b, world.time), autopilot(world, b, a, world.time)], STEP);
-    guard += 1;
-  }
-  if (world.phase === PHASE.ROUND_END) {
-    // hold the KO banner at its peak
+
+  if (name === 'ko') {
+    // Let the seeded autopilot fight play out until somebody wins a round.
+    let guard = 0;
+    while (world.phase !== PHASE.ROUND_END && world.phase !== PHASE.MATCH_END && guard < 7200) {
+      const [a, b] = world.fighters;
+      world.cpuA = autopilot(world, a, b);
+      world.cpuB = autopilot(world, b, a);
+      updateWorld(world, STEP);
+      guard++;
+    }
+    const winner = world.fighters[0].rounds > world.fighters[1].rounds
+      ? world.fighters[0] : world.fighters[1];
+    const loser = winner === world.fighters[0] ? world.fighters[1] : world.fighters[0];
+    // Winner in the big victory pose, loser flat on the ground.
+    winner.rounds = 1;
+    winner.x = 520; winner.y = 596;
+    winner.state = 'win'; winner.stateT = 0.5;
+    loser.x = 800; loser.y = 596;
+    loser.state = 'ko';
     world.bannerT = 0.35;
     world.phaseT = 0.4;
-    // force a decisive 1-0 round score for the shot
-    world.winner.rounds = 1;
-    // centre the winner and the fallen loser so the KO reads at a glance
-    world.winner.x = 520; world.winner.y = 596;
-    world.loser.x = 800; world.loser.y = 596;
+    // Let the K.O. confetti fall into frame (it spawns above the screen) and
+    // hold the taunt line at full opacity — it was just armed (fading in).
+    for (let i = 0; i < 60; i++) stepParticles(world, STEP);
+    if (world.taunt) world.taunt.t = 1.8;
+    return world;
   }
-  return { world, phase: world.phase };
+
+  return world;
 }
