@@ -1,8 +1,8 @@
 // sprites.js — real illustrated fighter sprites (generated PNG sheets).
 // One job: load the two sprite sheets and draw one pose of a fighter.
 // The sheets are anime illustrations (not code-drawn shapes): Mei the
-// lantern dancer and Bara the satay grillmaster, 5 poses each in one
-// row — idle, punch, kick, block, KO. The magenta background was keyed
+// lantern dancer and Bara the satay grillmaster, 6 poses each in one
+// row — idle, punch, kick, block, KO, win. The magenta background was keyed
 // out to real alpha when the sheets were processed, so the PNGs draw
 // cleanly over the night market with no chroma key at runtime.
 //
@@ -19,6 +19,7 @@ const RECTS = {
     { x: 682, y: 0, w: 331, h: 352, anchor: 0.44 },  // 2 kick
     { x: 1130, y: 6, w: 191, h: 346, anchor: 0.401 }, // 3 block
     { x: 1370, y: 101, w: 390, h: 190, anchor: 0.5 }, // 4 KO sprawled
+    { x: 1770, y: 0, w: 223, h: 352, anchor: 0.48 },  // 5 win (fan raised)
   ],
   bara: [
     { x: 49, y: 0, w: 174, h: 352, anchor: 0.497 },   // 0 idle
@@ -26,6 +27,7 @@ const RECTS = {
     { x: 728, y: 1, w: 297, h: 351, anchor: 0.342 },  // 2 kick
     { x: 1115, y: 1, w: 163, h: 351, anchor: 0.497 }, // 3 block
     { x: 1330, y: 156, w: 418, h: 175, anchor: 0.5 }, // 4 KO sprawled
+    { x: 1770, y: 0, w: 161, h: 352, anchor: 0.447 }, // 5 win (skewer raised)
   ],
 };
 
@@ -78,7 +80,12 @@ function flashSprite(id, pose, accent) {
 // drawSpritePose(ctx, id, pose, opts) — draw one pose with its anchor
 // at (0,0) and its feet on y=0. The caller translates to the fighter's
 // feet and mirrors for player two first. opts: lean (radians, + leans
-// forward around the feet), bob (px up), flash (0..1), accent.
+// forward around the feet), squash (vertical scale around the feet —
+// <1 crouches, >1 stretches tall), skew (shear, + twists the top of
+// the body away from the opponent), bob (px up), flash (0..1), accent.
+// Every transform pivots around the feet, so the ground contact never
+// moves: a leaning fighter lunges, a crouching fighter sinks, a
+// recoiling fighter is thrown back — none of them float or slide.
 // Returns false when the sheet is not loaded yet.
 export function drawSpritePose(ctx, id, pose, opts = {}) {
   const img = SHEETS[id];
@@ -98,6 +105,8 @@ export function drawSpritePose(ctx, id, pose, opts = {}) {
   const dy = -dh + (opts.bob || 0);
   ctx.save();
   if (opts.lean) ctx.rotate(opts.lean);
+  if (opts.squash && opts.squash !== 1) ctx.scale(1, opts.squash);
+  if (opts.skew) ctx.transform(1, 0, opts.skew, 1, 0, 0);
   ctx.drawImage(img, r.x, r.y, r.w, r.h, dx, dy, dw, dh);
   if (opts.flash > 0) {
     ctx.globalAlpha = Math.min(0.55, opts.flash * 2.2);
