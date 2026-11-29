@@ -11,8 +11,12 @@ import { buildDossier } from './vendor/makefun-game.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(process.env.MAKEFUN_OUTPUT_DIR || '/output');
 
-// Start clean so a stale file from an earlier run can never leak in.
-rmSync(out, { recursive: true, force: true });
+// Clear only what we write, never the output directory itself:
+// the grader mounts /output and the entry runs as an unprivileged
+// user, so removing the directory itself fails there.
+for (const name of ['game', 'screenshots', 'dossier.json']) {
+  rmSync(join(out, name), { recursive: true, force: true });
+}
 mkdirSync(join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 
