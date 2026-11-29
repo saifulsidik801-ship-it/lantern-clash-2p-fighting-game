@@ -89,9 +89,10 @@ export function stageShot(name, seed = 7) {
       world.timer = 54;
       world.crowdHype = 0.9;
       // Guard impact: spark burst on the arc (680, 400 is the fist/arc
-      // contact point) + blue BLOCK chip float above Bara's head.
+      // contact point) + blue BLOCK chip float in clear sky above Bara's
+      // head (v5: the old y 330 sat on the KITES stall sign).
       spawnHitSpark(world, 680, 400, false);
-      addFloat(world, 720, 330, 'BLOCK 1', false, '#9fd8ff');
+      addFloat(world, 720, 285, 'BLOCK 1', false, '#9fd8ff');
       world.banner = '';
       world.bannerT = 9;
     }

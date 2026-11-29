@@ -1,4 +1,4 @@
-// render.js — LANTERN CLASH v3 drawing
+// render.js — LANTERN CLASH v5 drawing
 // Everything on the 1280x720 stage. v3 headline changes vs v2:
 //   * fighters ~240px tall (1/3 of frame) with every body detail scaled by
 //     FIGHTER_SCALE, so they dominate the lower two-thirds of the frame;
@@ -7,6 +7,14 @@
 //   * a real impact star + bigger sparks on heavy hits, bigger damage numbers;
 //   * the winner strikes a victory pose and throws a taunt line;
 //   * character-select cards are bigger, and the selected fighter pops.
+// v5 headline changes vs v4 (Sidik: the v4 fighters were ugly stick figures):
+//   * fighters redrawn from scratch — chunky outlined bodies, shaded torsos,
+//     real faces (two eyes, brows, mouth by state), costumes (Mei's dancer
+//     top + skirt, Bara's grill apron), hands, feet, and props that read;
+//   * hit flash is a translucent wash + white outline, never a white body;
+//   * the KO loser is a sprawled fighter, not a log;
+//   * long special banners shrink to a slim pill; taunts and combo counters
+//     sit on solid dark chips, never bare over the lanterns.
 
 import { VIEW_W, VIEW_H, GROUND_Y, FIGHTER_SCALE, FIGHTERS, ARENAS, MOVE_HELP } from './config.js';
 import { PHASE } from './world.js';
@@ -250,6 +258,34 @@ function drawFighter(ctx, world, p, other) {
   const headY = -h * 0.94;
   const crouch = (p.state === 'block' || p.state === 'blockstun') ? 14 * S : 0;
   const lean = p.state === 'hit' ? -dir * 0.18 : p.state === 'attack' ? dir * 0.08 : 0;
+  // v5: every body part gets a dark outline so the fighters separate from
+  // the busy stage. limb() draws a thick stroke with an outline (two
+  // passes); disc() draws an outlined circle.
+  const OUTLINE = '#1c0f0a';
+  const limb = (x1, y1, x2, y2, w, color) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = w + 4 * S;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
+  const disc = (x, y, r, color) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.5 * S;
+    ctx.stroke();
+  };
 
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -262,47 +298,52 @@ function drawFighter(ctx, world, p, other) {
   ctx.ellipse(0, 4, 44 * def.weight * S, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // K.O. pose: flat on the ground, dizzy stars orbiting the head.
+  // K.O. pose (v5): a sprawled defeated fighter, not a log. The body lies
+  // along the ground at a slight angle: tapered torso with the costume still
+  // readable, head to the front with X eyes and an open mouth, one arm flung
+  // out, one across the belly, legs bent at the knees with shoes on.
   if (p.state === 'ko') {
-    ctx.rotate(dir * 0.12);
-    ctx.translate(0, -14 * S);
+    ctx.rotate(dir * 0.06);
+    ctx.translate(0, -10 * S);
+    const bodyL = h * 0.80;
+    const bodyY = -16 * S;
+    const bodyH = 34 * S;
+    const headX = dir * (bodyL / 2 + 6 * S);
+    // Legs first (behind the torso): one knee bent up, one flat.
+    limb(-dir * bodyL / 2, bodyY + 6 * S, -dir * (bodyL / 2 + 52 * S), bodyY - 26 * S, 15 * S, def.dark);
+    limb(-dir * (bodyL / 2 + 52 * S), bodyY - 26 * S, -dir * (bodyL / 2 + 78 * S), bodyY + 2 * S, 14 * S, def.dark);
+    limb(-dir * bodyL / 2, bodyY + 10 * S, -dir * (bodyL / 2 + 84 * S), bodyY + 10 * S, 15 * S, def.dark);
+    // Shoes.
+    disc(-dir * (bodyL / 2 + 82 * S), bodyY - 2 * S, 9 * S, '#2b1a12');
+    disc(-dir * (bodyL / 2 + 88 * S), bodyY + 10 * S, 9 * S, '#2b1a12');
+    // Torso: outlined, costume colour, sash stripe across the belly.
     ctx.fillStyle = def.color;
-    rr(ctx, -h * 0.42, -26 * S, h * 0.84, 26 * S, 12 * S);
+    rr(ctx, -bodyL / 2, bodyY - bodyH / 2, bodyL, bodyH, 14 * S);
     ctx.fill();
-    ctx.fillStyle = def.skin;
-    ctx.beginPath();
-    ctx.arc(dir * h * 0.46, -12 * S, 15 * S, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = def.dark;
-    ctx.beginPath();
-    ctx.arc(dir * h * 0.46, -16 * S, 15 * S, Math.PI, 0);
-    ctx.fill();
-    // v4: the loser reads as a defeated fighter, not a flat log — bent legs
-    // kicking up from the tail end, one arm flopped across the body, an
-    // accent sash stripe, and X eyes on the face.
-    ctx.strokeStyle = def.dark;
-    ctx.lineWidth = 11 * S;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-dir * h * 0.40, -10 * S);
-    ctx.lineTo(-dir * h * 0.52, -36 * S);
-    ctx.lineTo(-dir * h * 0.60, -8 * S);
-    ctx.moveTo(-dir * h * 0.40, -8 * S);
-    ctx.lineTo(-dir * h * 0.62, -4 * S);
-    ctx.stroke();
-    ctx.strokeStyle = def.skin;
-    ctx.lineWidth = 9 * S;
-    ctx.beginPath();
-    ctx.moveTo(0, -14 * S);
-    ctx.lineTo(dir * 34 * S, -4 * S);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3 * S;
     ctx.stroke();
     ctx.fillStyle = def.accent;
-    ctx.fillRect(-h * 0.08, -26 * S, 12 * S, 26 * S);
+    ctx.fillRect(-6 * S, bodyY - bodyH / 2, 12 * S, bodyH);
+    // One arm flung out above the head, one across the belly.
+    limb(dir * bodyL / 2 - 6 * S, bodyY - 4 * S, dir * (bodyL / 2 + 44 * S), bodyY - 34 * S, 12 * S, def.skin);
+    disc(dir * (bodyL / 2 + 48 * S), bodyY - 36 * S, 8 * S, def.skin);
+    limb(-dir * bodyL * 0.1, bodyY + 2 * S, dir * bodyL * 0.28, bodyY + 12 * S, 12 * S, def.skin);
+    // Head: skin disc with hair, X eyes, open mouth.
+    disc(headX, bodyY - 2 * S, 17 * S, def.skin);
+    ctx.fillStyle = def.hair;
+    ctx.beginPath();
+    ctx.arc(headX, bodyY - 6 * S, 17 * S, Math.PI, 0);
+    ctx.fill();
+    if (def.id === 'bara') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(headX - 17 * S, bodyY - 12 * S, 34 * S, 5 * S);
+    }
     ctx.strokeStyle = '#1a1a1a';
     ctx.lineWidth = 2.5 * S;
     for (const ex of [-6 * S, 6 * S]) {
-      const ecx = dir * h * 0.46 + ex;
-      const ecy = -14 * S;
+      const ecx = headX + ex;
+      const ecy = bodyY - 4 * S;
       ctx.beginPath();
       ctx.moveTo(ecx - 3.5 * S, ecy - 3.5 * S);
       ctx.lineTo(ecx + 3.5 * S, ecy + 3.5 * S);
@@ -310,11 +351,16 @@ function drawFighter(ctx, world, p, other) {
       ctx.lineTo(ecx - 3.5 * S, ecy + 3.5 * S);
       ctx.stroke();
     }
+    ctx.fillStyle = '#5c1a1a';
+    ctx.beginPath();
+    ctx.ellipse(headX + 2 * S, bodyY + 8 * S, 5 * S, 3.5 * S, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Dizzy stars orbiting the head.
     ctx.fillStyle = '#ffd166';
     for (let i = 0; i < 3; i++) {
       const a = t * 2 + i * 2.1;
       ctx.beginPath();
-      ctx.arc(dir * h * 0.46 + Math.cos(a) * 26 * S, -34 * S + Math.sin(a) * 8, 3 * S, 0, Math.PI * 2);
+      ctx.arc(headX + Math.cos(a) * 28 * S, bodyY - 22 * S + Math.sin(a) * 8, 3 * S, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -325,31 +371,25 @@ function drawFighter(ctx, world, p, other) {
     : p.state === 'jump' ? 14 * S : 0;
   const walkSwing = p.state === 'walk' ? Math.sin(p.walkPhase) * 10 * S : 0;
 
+  // v5: thick outlined legs with shoes, so the fighters have weight.
+  // Mei dances bare-legged under her skirt; everyone else wears dark pants.
+  const legColor = def.id === 'mei' ? def.skin : def.dark;
+  const shoeColor = def.id === 'mei' ? '#ffd166' : '#2b1a12';
+
   // Legs.
-  ctx.strokeStyle = def.dark;
-  ctx.lineWidth = 13 * S;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(0, hipY);
-  ctx.lineTo(-10 * S + legSwing, 0);
-  ctx.moveTo(0, hipY);
-  ctx.lineTo(12 * S - legSwing, 0);
-  ctx.stroke();
+  limb(0, hipY, -10 * S + legSwing, -2 * S, 16 * S, legColor);
+  limb(0, hipY, 12 * S - legSwing, -2 * S, 16 * S, legColor);
+  disc(-10 * S + legSwing, -2 * S, 9 * S, shoeColor);
+  disc(12 * S - legSwing, -2 * S, 9 * S, shoeColor);
 
   // Kick extension + reach arc.
   if (p.state === 'attack' && p.attack === 'kick') {
     const mv = def.moves.kick;
     const ext = clamp((p.stateT * 60 - mv.startup + 2) / 4, 0, 1);
-    ctx.strokeStyle = def.dark;
-    ctx.lineWidth = 13 * S;
-    ctx.beginPath();
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(dir * mv.range * 0.8 * ext, -h * 0.42);
-    ctx.stroke();
-    ctx.fillStyle = def.accent;
-    ctx.beginPath();
-    ctx.arc(dir * mv.range * 0.8 * ext, -h * 0.42, 8 * S, 0, Math.PI * 2);
-    ctx.fill();
+    const kx = dir * mv.range * 0.8 * ext;
+    const ky = -h * 0.42;
+    limb(0, hipY, kx, ky, 16 * S, legColor);
+    disc(kx, ky, 9 * S, shoeColor);
     ctx.strokeStyle = 'rgba(255,209,102,0.55)';
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 6]);
@@ -359,37 +399,97 @@ function drawFighter(ctx, world, p, other) {
     ctx.setLineDash([]);
   }
 
-  // Torso + sash.
-  ctx.fillStyle = p.flash > 0 ? '#ffffff' : def.color;
-  rr(ctx, -torsoW / 2, shoulderY - 8 * S, torsoW, hipY - shoulderY + 16 * S, 12 * S);
+  // Torso + sash (v5): dark outline so the body separates from the stage,
+  // a shaded rear side, a highlight on the chest, and the costume on top —
+  // Mei's dancer top with gold trim and skirt flare, Bara's grill apron.
+  const torsoTop = shoulderY - 8 * S;
+  const torsoH = hipY - shoulderY + 16 * S;
+  ctx.fillStyle = def.color;
+  rr(ctx, -torsoW / 2, torsoTop, torsoW, torsoH, 12 * S);
   ctx.fill();
-  ctx.fillStyle = def.accent;
-  ctx.fillRect(-torsoW / 2, hipY - 4 * S, torsoW, 9 * S);
-
-  // Head.
-  ctx.fillStyle = p.flash > 0 ? '#ffffff' : def.skin;
-  ctx.beginPath();
-  ctx.arc(0, headY, headR, 0, Math.PI * 2);
+  // Shade the rear half, highlight the chest.
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  rr(ctx, -torsoW / 2, torsoTop, torsoW * 0.42, torsoH, 12 * S);
   ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  rr(ctx, dir * torsoW * 0.08, torsoTop + 6 * S, torsoW * 0.28, torsoH * 0.5, 8 * S);
+  ctx.fill();
+  // Costume: Mei's gold-trimmed top + skirt flare; Bara's apron panel.
+  if (def.id === 'mei') {
+    ctx.fillStyle = def.accent;
+    ctx.fillRect(-torsoW / 2, torsoTop + 4 * S, torsoW, 5 * S);
+    ctx.fillStyle = def.color;
+    ctx.beginPath();
+    ctx.moveTo(-torsoW * 0.42, hipY + 2 * S);
+    ctx.lineTo(torsoW * 0.42, hipY + 2 * S);
+    ctx.lineTo(torsoW * 0.62, hipY + 26 * S);
+    ctx.lineTo(-torsoW * 0.62, hipY + 26 * S);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.5 * S;
+    ctx.stroke();
+    ctx.fillStyle = def.accent;
+    ctx.fillRect(-torsoW / 2, hipY - 4 * S, torsoW, 9 * S);
+  } else if (def.id === 'bara') {
+    ctx.fillStyle = '#ffe8c9';
+    rr(ctx, -torsoW * 0.32, torsoTop + 10 * S, torsoW * 0.64, torsoH - 18 * S, 8 * S);
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.5 * S;
+    ctx.stroke();
+    ctx.fillStyle = def.dark;
+    ctx.beginPath();
+    ctx.arc(-torsoW * 0.16, torsoTop + 26 * S, 3 * S, 0, Math.PI * 2);
+    ctx.arc(torsoW * 0.16, torsoTop + 26 * S, 3 * S, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = def.accent;
+    ctx.fillRect(-torsoW / 2, hipY - 4 * S, torsoW, 9 * S);
+  } else {
+    ctx.fillStyle = def.accent;
+    ctx.fillRect(-torsoW / 2, hipY - 4 * S, torsoW, 9 * S);
+  }
+  // Outline last so it stays crisp over the shading and costume.
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 3 * S;
+  rr(ctx, -torsoW / 2, torsoTop, torsoW, torsoH, 12 * S);
+  ctx.stroke();
 
-  // Hair per fighter.
+  // Neck + head (v5): outlined, with a real face — two eyes, brows, and a
+  // mouth that changes with the state (grin on attack, gasp on hit).
+  ctx.fillStyle = def.skin;
+  ctx.fillRect(-6 * S, shoulderY - 2 * S, 12 * S, 12 * S);
+  disc(0, headY, headR, def.skin);
+
+  // Hair per fighter — fuller, with the silhouette readable.
   ctx.fillStyle = def.hair;
   if (def.id === 'mei') {
     ctx.beginPath();
-    ctx.arc(0, headY - 4 * S, headR, Math.PI, 0);
+    ctx.arc(0, headY - 5 * S, headR + 1 * S, Math.PI * 0.95, Math.PI * 2.05);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(-16 * S, headY - 2 * S, 6 * S, 0, Math.PI * 2);
-    ctx.arc(16 * S, headY - 2 * S, 6 * S, 0, Math.PI * 2);
+    ctx.arc(-17 * S, headY - 4 * S, 7 * S, 0, Math.PI * 2);
+    ctx.arc(17 * S, headY - 4 * S, 7 * S, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ff4d6d';
-    ctx.fillRect(-4 * S, headY - 24 * S, 8 * S, 8 * S);
+    ctx.fillRect(-4 * S, headY - 26 * S, 8 * S, 8 * S);
   } else if (def.id === 'bara') {
     ctx.beginPath();
-    ctx.arc(0, headY - 6 * S, headR * 0.94, Math.PI * 0.95, Math.PI * 2.05);
+    ctx.arc(0, headY - 6 * S, headR, Math.PI * 0.95, Math.PI * 2.05);
     ctx.fill();
+    // White headband, tied at the back with two short tails hanging down
+    // (v5 fix: the old sideways triangle read as a white spike).
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-17 * S, headY - 8 * S, 34 * S, 5 * S);
+    ctx.fillRect(-headR, headY - 10 * S, headR * 2, 6 * S);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4 * S;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-dir * headR, headY - 8 * S);
+    ctx.lineTo(-dir * (headR + 9 * S), headY + 6 * S);
+    ctx.moveTo(-dir * (headR - 2 * S), headY - 8 * S);
+    ctx.lineTo(-dir * (headR + 5 * S), headY + 9 * S);
+    ctx.stroke();
   } else if (def.id === 'kiki') {
     ctx.beginPath();
     ctx.arc(0, headY - 5 * S, headR, Math.PI, 0);
@@ -417,43 +517,63 @@ function drawFighter(ctx, world, p, other) {
     ctx.fill();
   }
 
-  // Eye.
-  ctx.fillStyle = '#1a1a1a';
+  // Face: two eyes with pupils, brows, mouth by state.
+  const eyeY = headY - 2 * S;
+  const frontEyeX = dir * 7 * S;
+  const backEyeX = dir * -5 * S;
+  for (const [ex, r] of [[frontEyeX, 4 * S], [backEyeX, 3.2 * S]]) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex, eyeY, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath();
+    ctx.arc(ex + dir * 1.2 * S, eyeY, r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = def.hair;
+  ctx.lineWidth = 2 * S;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(dir * 6 * S, headY - 2 * S, 2.4 * S, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(frontEyeX - 4 * S, eyeY - 7 * S);
+  ctx.lineTo(frontEyeX + 4 * S, eyeY - 8 * S);
+  ctx.moveTo(backEyeX - 3 * S, eyeY - 6 * S);
+  ctx.lineTo(backEyeX + 3 * S, eyeY - 7 * S);
+  ctx.stroke();
+  // Mouth: gasp on hit, grit on attack, smile otherwise.
+  ctx.strokeStyle = '#7a3b2e';
+  ctx.lineWidth = 2.2 * S;
+  ctx.beginPath();
+  if (p.state === 'hit') {
+    ctx.arc(dir * 4 * S, headY + 9 * S, 4 * S, 0, Math.PI * 2);
+  } else if (p.state === 'attack') {
+    ctx.moveTo(dir * 1 * S, headY + 9 * S);
+    ctx.lineTo(dir * 9 * S, headY + 9 * S);
+  } else {
+    ctx.arc(dir * 4 * S, headY + 6 * S, 5 * S, 0.15 * Math.PI, 0.85 * Math.PI);
+  }
+  ctx.stroke();
 
-  // Arms.
+  // Arms (v5): thick outlined limbs with hands. The front hand carries the
+  // fist (accent disc) on a punch; on a special the projectile fighters
+  // thrust both arms forward while Bara raises both arms overhead for the
+  // slam windup.
   const armY = shoulderY + 6 * S;
   const swing = p.state === 'walk' ? walkSwing * 0.6 : Math.sin(t * 3 + p.side * 2) * 3 * S;
-  ctx.strokeStyle = def.skin;
-  ctx.lineWidth = 10 * S;
-  ctx.lineCap = 'round';
   if (p.state === 'win') {
     // Victory pose: front arm punched straight up, rear arm on the hip.
-    ctx.beginPath();
-    ctx.moveTo(0, armY);
-    ctx.lineTo(dir * 10 * S, headY - 34 * S);
-    ctx.moveTo(0, armY);
-    ctx.lineTo(-dir * 16 * S, armY + 22 * S);
-    ctx.stroke();
-    ctx.fillStyle = def.accent;
-    ctx.beginPath();
-    ctx.arc(dir * 10 * S, headY - 34 * S, 9 * S, 0, Math.PI * 2);
-    ctx.fill();
+    limb(0, armY, dir * 10 * S, headY - 34 * S, 13 * S, def.skin);
+    disc(dir * 10 * S, headY - 34 * S, 8 * S, def.skin);
+    limb(0, armY, -dir * 16 * S, armY + 22 * S, 13 * S, def.skin);
+    disc(-dir * 16 * S, armY + 22 * S, 7 * S, def.skin);
   } else if (p.state === 'attack' && p.attack === 'punch') {
     const mv = def.moves.punch;
     const ext = clamp((p.stateT * 60 - mv.startup + 2) / 3, 0, 1);
-    ctx.beginPath();
-    ctx.moveTo(0, armY);
-    ctx.lineTo(dir * mv.range * 0.85 * ext, armY - 4 * S);
-    ctx.moveTo(0, armY);
-    ctx.lineTo(-dir * 8 * S, armY + 26 * S);
-    ctx.stroke();
-    ctx.fillStyle = def.accent;
-    ctx.beginPath();
-    ctx.arc(dir * mv.range * 0.85 * ext, armY - 4 * S, 8 * S, 0, Math.PI * 2);
-    ctx.fill();
+    const fx = dir * mv.range * 0.85 * ext;
+    limb(0, armY, fx, armY - 4 * S, 13 * S, def.skin);
+    disc(fx, armY - 4 * S, 9 * S, def.accent);
+    limb(0, armY, -dir * 8 * S, armY + 26 * S, 13 * S, def.skin);
+    disc(-dir * 8 * S, armY + 26 * S, 7 * S, def.skin);
     ctx.strokeStyle = 'rgba(255,209,102,0.55)';
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 6]);
@@ -462,12 +582,11 @@ function drawFighter(ctx, world, p, other) {
     ctx.stroke();
     ctx.setLineDash([]);
   } else if (p.state === 'block' || p.state === 'blockstun') {
-    ctx.beginPath();
-    ctx.moveTo(0, armY);
-    ctx.lineTo(dir * 22 * S, armY - 26 * S);
-    ctx.moveTo(0, armY);
-    ctx.lineTo(dir * 20 * S, armY - 12 * S);
-    ctx.stroke();
+    // Crossed forearms in front of the chest — the block reads as a guard.
+    limb(0, armY, dir * 22 * S, armY - 26 * S, 13 * S, def.skin);
+    limb(0, armY, dir * 20 * S, armY - 8 * S, 13 * S, def.skin);
+    disc(dir * 22 * S, armY - 26 * S, 7 * S, def.skin);
+    disc(dir * 20 * S, armY - 8 * S, 7 * S, def.skin);
     // v4: bigger, brighter guard arc (34·S, #bfe6ff) so the block reads at
     // contact-sheet scale, plus a white impact dot where the attack lands.
     ctx.strokeStyle = '#bfe6ff';
@@ -480,46 +599,82 @@ function drawFighter(ctx, world, p, other) {
     ctx.arc(dir * 55, armY - 4 * S, 5 * S, 0, Math.PI * 2);
     ctx.fill();
   } else if (p.state === 'attack' && p.attack === 'special') {
-    // v4: special throw — both arms thrust forward. (The fan itself is the
-    // projectile in flight; the rear-hand prop stays where it is.)
-    ctx.beginPath();
-    ctx.moveTo(0, armY);
-    ctx.lineTo(dir * 30 * S, armY - 6 * S);
-    ctx.moveTo(0, armY);
-    ctx.lineTo(dir * 26 * S, armY + 14 * S);
-    ctx.stroke();
+    if (def.id === 'bara') {
+      // Slam windup: both arms raised overhead.
+      limb(0, armY, dir * 18 * S, headY - 40 * S, 13 * S, def.skin);
+      disc(dir * 18 * S, headY - 40 * S, 8 * S, def.skin);
+      limb(0, armY, -dir * 6 * S, headY - 42 * S, 13 * S, def.skin);
+      disc(-dir * 6 * S, headY - 42 * S, 8 * S, def.skin);
+    } else {
+      // Projectile throw: both arms thrust forward, long and open.
+      limb(0, armY, dir * 44 * S, armY - 10 * S, 13 * S, def.skin);
+      disc(dir * 44 * S, armY - 10 * S, 8 * S, def.skin);
+      limb(0, armY, dir * 40 * S, armY + 14 * S, 13 * S, def.skin);
+      disc(dir * 40 * S, armY + 14 * S, 7 * S, def.skin);
+    }
   } else {
-    ctx.beginPath();
-    ctx.moveTo(0, armY);
-    ctx.lineTo(dir * 14 * S, armY + 24 * S + swing);
-    ctx.moveTo(0, armY);
-    ctx.lineTo(-dir * 10 * S, armY + 24 * S - swing);
-    ctx.stroke();
+    limb(0, armY, dir * 14 * S, armY + 24 * S + swing, 13 * S, def.skin);
+    disc(dir * 14 * S, armY + 24 * S + swing, 7 * S, def.skin);
+    limb(0, armY, -dir * 10 * S, armY + 24 * S - swing, 13 * S, def.skin);
+    disc(-dir * 10 * S, armY + 24 * S - swing, 7 * S, def.skin);
   }
 
-  // Props.
-  if (def.id === 'mei') {
+  // Props (v5): the fan and the skewer are the fighters' signatures — big,
+  // pleated, and held in the hand that matches the pose.
+  if (def.id === 'mei' && !(p.state === 'attack' && p.attack === 'special')) {
+    // Fan position follows the pose: raised fist on win, hip otherwise.
+    // (On a special the fan is the projectile in flight — hand stays empty.)
+    let fx, fy, fr;
+    if (p.state === 'win') { fx = dir * 10 * S; fy = headY - 34 * S; fr = -0.6; }
+    else { fx = -dir * 12 * S; fy = armY + 24 * S; fr = dir * -0.5 + Math.sin(t * 2) * 0.1; }
     ctx.save();
-    ctx.translate(-dir * 12 * S, armY + 24 * S);
-    ctx.rotate(dir * -0.5 + Math.sin(t * 2) * 0.1);
+    ctx.translate(fx, fy);
+    ctx.rotate(fr);
+    // Pleated fan: gold semicircle with pink ribs.
     ctx.fillStyle = '#ffd166';
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 22 * S, -0.9, 0.9);
+    ctx.arc(0, 0, 26 * S, -1.0, 1.0);
     ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2 * S;
+    ctx.stroke();
+    ctx.strokeStyle = '#c9184a';
+    ctx.lineWidth = 1.8 * S;
+    for (const a of [-0.75, -0.375, 0, 0.375, 0.75]) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * 24 * S, Math.sin(a) * 24 * S);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#c9184a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5 * S, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   } else if (def.id === 'bara') {
-    ctx.strokeStyle = '#d9a05b';
-    ctx.lineWidth = 5 * S;
-    ctx.beginPath();
-    ctx.moveTo(-dir * 8 * S, shoulderY - 6 * S);
-    ctx.lineTo(dir * 26 * S, shoulderY - 34 * S);
-    ctx.stroke();
-    ctx.fillStyle = '#ff8c42';
-    ctx.beginPath();
-    ctx.arc(dir * 28 * S, shoulderY - 36 * S, 5 * S, 0, Math.PI * 2);
-    ctx.fill();
+    // Skewer: long stick with three meat cubes, held across the body — or
+    // raised overhead on win / special (the slam windup).
+    let sx, sy, ex, ey;
+    if (p.state === 'win' || (p.state === 'attack' && p.attack === 'special')) {
+      sx = dir * 8 * S; sy = armY - 10 * S; ex = dir * 30 * S; ey = headY - 44 * S;
+    } else {
+      sx = -dir * 10 * S; sy = armY + 20 * S; ex = dir * 30 * S; ey = armY - 6 * S;
+    }
+    limb(sx, sy, ex, ey, 5 * S, '#d9a05b');
+    for (let i = 0; i < 3; i++) {
+      const f = 0.3 + i * 0.25;
+      const mx = sx + (ex - sx) * f;
+      const my = sy + (ey - sy) * f;
+      ctx.fillStyle = i === 1 ? '#ff8c42' : '#a34a00';
+      ctx.beginPath();
+      ctx.arc(mx, my, 6 * S, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.5 * S;
+      ctx.stroke();
+    }
   } else if (def.id === 'sari') {
     ctx.strokeStyle = def.accent;
     ctx.lineWidth = 3 * S;
@@ -527,6 +682,31 @@ function drawFighter(ctx, world, p, other) {
     ctx.moveTo(-dir * 10 * S, armY + 24 * S);
     ctx.quadraticCurveTo(-dir * 40 * S, armY + 40 * S + Math.sin(t * 4) * 6, -dir * 62 * S, armY + 18 * S);
     ctx.stroke();
+  }
+
+  // Hit flash (v5): the old code painted the whole body white, which made
+  // a flashing fighter read as a blank blob. Now the fighter keeps its
+  // colours and only takes a translucent white wash + a white outline.
+  if (p.flash > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#ffffff';
+    rr(ctx, -torsoW / 2, torsoTop, torsoW, torsoH, 12 * S);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, headY, headR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4 * S;
+    rr(ctx, -torsoW / 2, torsoTop, torsoW, torsoH, 12 * S);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, headY, headR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Special aura + meter-full glow.
@@ -733,21 +913,42 @@ function drawHUD(ctx, world) {
   };
   meterBar(30, a, false);
   meterBar(780, b, true);
-  // Combo counters.
+  // Combo counters (v5): on a solid dark chip so they never fight the
+  // lanterns behind them.
   ctx.font = 'bold 34px monospace';
   ctx.lineWidth = 5;
   ctx.strokeStyle = '#000000';
   if (a.combo >= 2) {
+    const label = `${a.combo} HITS`;
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(8,6,24,0.78)';
+    rr(ctx, 22, 186, tw + 24, 48, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.textAlign = 'left';
-    ctx.strokeText(`${a.combo} HITS`, 30, 210);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#000000';
+    ctx.strokeText(label, 34, 210);
     ctx.fillStyle = '#ff4d6d';
-    ctx.fillText(`${a.combo} HITS`, 30, 210);
+    ctx.fillText(label, 34, 210);
   }
   if (b.combo >= 2) {
+    const label = `${b.combo} HITS`;
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(8,6,24,0.78)';
+    rr(ctx, 1258 - tw - 24, 186, tw + 24, 48, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.textAlign = 'right';
-    ctx.strokeText(`${b.combo} HITS`, 1250, 210);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#000000';
+    ctx.strokeText(label, 1246, 210);
     ctx.fillStyle = '#ff4d6d';
-    ctx.fillText(`${b.combo} HITS`, 1250, 210);
+    ctx.fillText(label, 1246, 210);
   }
   // Stage strip — short on purpose: the super-meter labels sit at y 152 on
   // both sides, so a long strip would collide with them (v2 defect).
@@ -807,16 +1008,19 @@ function drawBanner(ctx, world) {
   if (!world.banner || world.bannerT > 2.2) return;
   const title = world.banner;
   const sub = world.bannerSub || '';
-  const fs = Math.min(64, Math.floor(1120 / (title.length * 0.72)));
+  // v5: long titles shrink hard — the old formula kept a 20-char special at
+  // 64px, a pill 830px wide that ate the whole sky band. Cap the pill at
+  // ~530px wide; short titles (K.O.) still get the big treatment.
+  const fs = Math.min(56, Math.floor(460 / (title.length * 0.6)));
   ctx.save();
   ctx.font = `bold ${fs}px monospace`;
   const titleW = ctx.measureText(title).width;
   ctx.font = 'bold 17px monospace';
   const subW = sub ? ctx.measureText(sub).width : 0;
   const pillW = Math.max(titleW, subW) + 72;
-  const pillH = sub ? 88 : 72;
+  const pillH = sub ? 64 : 50;
   const cx = VIEW_W / 2;
-  const cy = 215;
+  const cy = 206;
   const alpha = Math.min(1, world.bannerT * 4) * (world.bannerT > 1.8 ? (2.2 - world.bannerT) / 0.4 : 1);
   ctx.globalAlpha = clamp(alpha, 0, 1);
   rr(ctx, cx - pillW / 2, cy - pillH / 2, pillW, pillH, 14);
@@ -856,14 +1060,24 @@ function drawTaunt(ctx, world) {
   if (a <= 0) return;
   ctx.save();
   ctx.globalAlpha = a;
+  // v5: the taunt sits on a solid dark pill — bare gold text over the
+  // lanterns was unreadable in the KO shot.
   ctx.font = 'bold 19px monospace';
+  const tauntText = `“${world.taunt.text}”`;
+  const tw = ctx.measureText(tauntText).width;
+  rr(ctx, 640 - tw / 2 - 24, 268 - 19, tw + 48, 38, 10);
+  ctx.fillStyle = 'rgba(8,6,24,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,209,102,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 5;
   ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-  ctx.strokeText(`“${world.taunt.text}”`, 640, 268);
+  ctx.strokeText(tauntText, 640, 268);
   ctx.fillStyle = '#ffd166';
-  ctx.fillText(`“${world.taunt.text}”`, 640, 268);
+  ctx.fillText(tauntText, 640, 268);
   ctx.restore();
 }
 
