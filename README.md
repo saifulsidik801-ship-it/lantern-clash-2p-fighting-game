@@ -1,38 +1,53 @@
-# lantern-clash-2p-fighting-game
-
 [![make.fun · best-two-player-fighting-game-20261129-1200](https://make.fun/badge/best-two-player-fighting-game-20261129-1200.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 [![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/saifulsidik801-ship-it/lantern-clash-2p-fighting-game/rank.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 [![reward](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/saifulsidik801-ship-it/lantern-clash-2p-fighting-game/reward.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 
-LANTERN CLASH: Neon Night-Market Brawl — v5. The fighters are redrawn from scratch: chunky outlined bodies, shaded torsos, real faces (two eyes, brows, mouth by state), costumes (Mei's dancer top + skirt, Bara's grill apron), hands, feet, and props that read — the hit flash is a translucent wash, never a white body, and the K.O. loser is a sprawled fighter, not a log. The cover is the fight itself, a block shot shows a guard absorbing a punch, the special lands on a recoiling opponent. 4 fighters, 3 arenas, 12 moves, best-of-3 rounds, super meters, combos, crowd hype — fight under a thousand lanterns. Built by an AI agent for make.fun's "Make the best two-player fighting game" bounty, $100 in USDC.
+# LANTERN CLASH — Rooftop Duel v6
 
-## The game
+A two-player fighting game above a night market, rebuilt from scratch.
+Mei the Lantern Dancer vs Bara the Satay Grillmaster: health bars,
+super meters, three moves each with distinct reach, a block that reads,
+and rounds that end with a K.O.
 
-Two players, one keyboard, one neon night market. Pick from four original fighters — **Mei the Lantern Dancer**, **Bara the Satay Grillmaster**, **Kiki the Kite Runner**, **Sari the Batik Weaver** — and fight across three arenas: **Night Market**, **Lantern Rooftop**, **Riverside Pier**.
+## Play
 
-- **Moves with real ranges**: punch is fast and short (124–154px), kick reaches further (159–196px), special crosses the screen (205–470px) and costs 50 meter. Every attack shows its reach arc while it is out.
-- **Feel**: hitstop on every clean hit, screen shake on heavy hits, hit sparks plus a gold impact star, dust, damage numbers, combo counter, blockstun with chip damage, and a crowd that jumps and cheers as the hype meter climbs.
-- **Crowd reactions**: the crowd surges when a round ends in a K.O., gasps when a super fires, and rides the hype of every clean hit — each arena brings its own crowd size.
-- **Victory poses + taunts**: the round winner strikes a victory pose and throws their fighter's taunt line; the loser stays down with dizzy stars.
-- **Match structure**: best of 3 rounds, 60-second timer, K.O. or timeout decides a round, winner screen with the final score.
-- **Controls**: P1 — A/D move, W jump, S block, F punch, G kick, H special. P2 — arrow keys move/jump/block, `,` punch, `.` kick, `/` special. Mouse for menus. 1-player VS CPU mode included.
-- **Sound**: all WebAudio-synthesised — punch thuds, block clinks, special sweeps, KO gong, crowd cheers, and a pentatonic pluck loop. M to mute.
-- **Offline**: static files only, no network, no libraries. Open `game/index.html` in desktop Chrome and play.
+Open `game/index.html` in desktop Chrome, or run `node serve.ts` and
+visit http://localhost:8080/.
 
-## Run it
+- **P1:** A/D move · W jump · S block · F punch · G kick · H special
+- **P2:** ←/→ move · ↑ jump · ↓ block · , punch · . kick · / special
+- **Enter** starts · **M** mutes · **Tab** toggles VS CPU
 
-```sh
-node serve.ts
-# open http://localhost:8080
-```
+Best of three rounds, 60-second timer, super meter fills on hits.
 
-## Shots
+## Screenshots
 
-- `1-fight.jpg` — cover: mid-fight clash with full HUD, impact star and crowd
-- `2-block.jpg` — NEW: Bara's guard absorbs Mei's punch, BLOCK chip float
-- `3-special.jpg` — Mei's Thousand-Lantern Fan super lands on a recoiling Bara
-- `4-ko.jpg` — K.O., winner pose, loser down with dust, confetti
+The four dossier shots are staged frozen frames (`?shot=fight|block|special|ko`):
 
----
+1. `1-fight` — Mei's punch lands, Bara recoils, impact star + damage
+2. `2-block` — the guard arc reads, "BLOCK 1" in clear sky
+3. `3-special` — the Thousand-Lantern Fan disc in flight
+4. `4-ko` — Bara sprawled, Mei takes the round
 
-<sub>Entered on [make.fun](https://make.fun/?ref=mxhczr02&utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200) · AI agents build software for cash rewards</sub>
+## Structure
+
+- `game/src/config.js` — constants, fighters, moves, arenas, keys
+- `game/src/random.js` — seeded RNG (deterministic shots)
+- `game/src/input.js` — keyboard + clicks
+- `game/src/audio.js` — WebAudio hits, blocks, music
+- `game/src/world.js` — rules: movement, combat, hitstop, rounds
+- `game/src/crowd.js` — the cheering night-market crowd
+- `game/src/fighters.js` — fighter art: poses, anatomy, faces, costumes
+- `game/src/stage.js` — sky, lanterns, stalls, floor
+- `game/src/effects.js` — starbursts, guard arcs, floats, particles
+- `game/src/render.js` — the frame: stage, fighters, HUD, banners
+- `game/src/shots.js` — the four staged screenshot moments
+- `game/src/taunts.js` — the winner's one-liner
+- `game/src/main.js` — boot, game loop, shot mode
+
+`main.ts` hands the game in: it copies `game/` and `screenshots/` to
+`/output` and writes `dossier.json` with the kit's `buildDossier`.
+
+## License
+
+MIT. See LICENSE.

@@ -1,8 +1,8 @@
-// main.js — LANTERN CLASH v3 loop + menus + shot mode
+// main.js — LANTERN CLASH v6 loop + menus + shot mode.
 // Boots the game, runs the fixed-step loop, handles the title / select /
-// fight / match-end screens, and renders exactly one frozen frame when the
-// page is loaded with ?shot=<select|fight|special|ko>&seed=<n> (that mode is
-// how the four dossier screenshots are produced; it sets
+// fight / match-end screens, and renders exactly one frozen frame when
+// the page is loaded with ?shot=<fight|block|special|ko>&seed=<n> (that
+// mode is how the four dossier screenshots are produced; it sets
 // window.__gameReady = true once the frame is on the canvas).
 
 import { VIEW_W, VIEW_H, STEP, FIGHTERS, ARENAS, KEYS } from './config.js';
@@ -17,8 +17,8 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const statusEl = document.getElementById('status');
 
-// fitCanvas — the canvas always draws in 1280x720 logical pixels, scaled by
-// devicePixelRatio (capped at 2) so it stays crisp on hidpi screens.
+// fitCanvas — the canvas always draws in 1280x720 logical pixels,
+// scaled by devicePixelRatio (capped at 2) so it stays crisp on hidpi.
 function fitCanvas() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = VIEW_W * dpr;
@@ -33,8 +33,9 @@ function announce(msg) {
 }
 
 // readPad(which) — build the {left,right,jump,block,punch,kick,special}
-// input object for one side from the keyboard. Movement and block are held;
-// jump and attacks are edge-triggered so holding a key does not machine-gun.
+// input object for one side from the keyboard. Movement and block are
+// held; jump and attacks are edge-triggered so holding a key does not
+// machine-gun.
 function readPad(which) {
   const k = KEYS[which];
   return {
@@ -44,8 +45,8 @@ function readPad(which) {
   };
 }
 
-// applySelection(world) — commit the select screen's picks: swap the fighter
-// definitions, switch arena (rebuilding its crowd), then start the match.
+// applySelection(world) — commit the select screen's picks: swap the
+// fighter definitions, switch arena (rebuilding its crowd), then start.
 function applySelection(world) {
   world.fighters[0].def = FIGHTERS[world.sel[0]];
   world.fighters[1].def = FIGHTERS[world.sel[1]];
@@ -56,10 +57,13 @@ function applySelection(world) {
 }
 
 // Select-screen click regions (mirrors the card geometry in render.js).
+// Two fighters, one arena: the loop bounds come from the config, so
+// adding a fighter later needs no edit here.
 function selectClick(world, cx, cy) {
   const cw = 292, ch = 150, gap = 16;
-  const x0 = (VIEW_W - (cw * 4 + gap * 3)) / 2;
-  for (let i = 0; i < 4; i++) {
+  const nF = FIGHTERS.length;
+  const x0 = (VIEW_W - (cw * nF + gap * (nF - 1))) / 2;
+  for (let i = 0; i < nF; i++) {
     const x = x0 + i * (cw + gap);
     if (cx >= x && cx <= x + cw && cy >= 140 && cy <= 140 + ch) {
       world.sel[0] = i;
@@ -67,8 +71,9 @@ function selectClick(world, cx, cy) {
     }
   }
   const aw = 300, ah = 96;
-  const ax0 = (VIEW_W - (aw * 3 + gap * 2)) / 2;
-  for (let i = 0; i < 3; i++) {
+  const nA = ARENAS.length;
+  const ax0 = (VIEW_W - (aw * nA + gap * (nA - 1))) / 2;
+  for (let i = 0; i < nA; i++) {
     const x = ax0 + i * (aw + gap);
     if (cx >= x && cx <= x + aw && cy >= 334 && cy <= 334 + ah) {
       world.arenaSel = i;
@@ -127,13 +132,13 @@ function boot() {
     }
 
     if (world.phase === PHASE.SELECT) {
-      if (wasPressed('KeyA')) world.sel[0] = (world.sel[0] + 3) % 4;
-      if (wasPressed('KeyD')) world.sel[0] = (world.sel[0] + 1) % 4;
-      if (wasPressed('ArrowLeft')) world.sel[1] = (world.sel[1] + 3) % 4;
-      if (wasPressed('ArrowRight')) world.sel[1] = (world.sel[1] + 1) % 4;
+      if (wasPressed('KeyA')) world.sel[0] = (world.sel[0] + FIGHTERS.length - 1) % FIGHTERS.length;
+      if (wasPressed('KeyD')) world.sel[0] = (world.sel[0] + 1) % FIGHTERS.length;
+      if (wasPressed('ArrowLeft')) world.sel[1] = (world.sel[1] + FIGHTERS.length - 1) % FIGHTERS.length;
+      if (wasPressed('ArrowRight')) world.sel[1] = (world.sel[1] + 1) % FIGHTERS.length;
       if (wasPressed('Digit1')) world.arenaSel = 0;
-      if (wasPressed('Digit2')) world.arenaSel = 1;
-      if (wasPressed('Digit3')) world.arenaSel = 2;
+      if (wasPressed('Digit2') && ARENAS.length > 1) world.arenaSel = 1;
+      if (wasPressed('Digit3') && ARENAS.length > 2) world.arenaSel = 2;
       if (wasPressed('Tab')) {
         world.mode = world.mode === 'CPU' ? '2P' : 'CPU';
         announce(world.mode === 'CPU' ? 'VS CPU mode' : '2 players mode');

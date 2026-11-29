@@ -1,92 +1,48 @@
-// LANTERN CLASH — audio: every sound is synthesised with WebAudio, no files.
-// A tiny pentatonic pluck loop runs under the fight; hits, blocks, specials and
-// the KO gong are built from oscillators and filtered noise.
+// audio.js — tiny WebAudio sound: hit thuds, block clinks, the super
+// shimmer, and a quiet pentatonic loop under the fight. One job: sound
+// only; the game never depends on it (muted by default until a key).
+
 let ctx = null;
-let musicTimer = null;
 let muted = false;
-let musicOn = false;
+let musicTimer = null;
 
-function ac() {
+export function unlockAudio() {
   if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; }
   }
-  if (ctx.state === 'suspended') ctx.resume();
-  return ctx;
+  if (ctx && ctx.state === 'suspended') ctx.resume();
 }
 
-export function unlockAudio() { ac(); }
-export function toggleMute() { muted = !muted; return muted; }
 export function isMuted() { return muted; }
+export function toggleMute() { muted = !muted; if (muted) stopMusic(); }
 
-function tone(freq, dur, type, vol, slideTo, delay = 0) {
-  if (muted) return;
-  const c = ac(); if (!c) return;
-  const t0 = c.currentTime + delay;
-  const o = c.createOscillator();
-  const g = c.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, t0);
-  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
-  g.gain.setValueAtTime(vol, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(c.destination);
-  o.start(t0); o.stop(t0 + dur + 0.02);
+function tone(freq, dur, type, gain) {
+  if (!ctx || muted) return;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(gain, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime + dur);
 }
 
-function noise(dur, vol, filterFreq, delay = 0) {
-  if (muted) return;
-  const c = ac(); if (!c) return;
-  const t0 = c.currentTime + delay;
-  const len = Math.max(1, Math.floor(c.sampleRate * dur));
-  const buf = c.createBuffer(1, len, c.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-  const src = c.createBufferSource(); src.buffer = buf;
-  const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = filterFreq; f.Q.value = 0.8;
-  const g = c.createGain(); g.gain.setValueAtTime(vol, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(f).connect(g).connect(c.destination);
-  src.start(t0);
-}
+export function sfxHit() { tone(140, 0.12, 'square', 0.25); tone(70, 0.18, 'sine', 0.35); }
+export function sfxBlock() { tone(880, 0.06, 'triangle', 0.2); tone(1320, 0.08, 'triangle', 0.12); }
+export function sfxSpecial() { tone(523, 0.1, 'sine', 0.2); tone(784, 0.12, 'sine', 0.2); tone(1046, 0.2, 'sine', 0.18); }
+export function sfxKo() { tone(220, 0.3, 'sawtooth', 0.25); tone(110, 0.5, 'sine', 0.3); }
 
-export const sfx = {
-  punch() { noise(0.09, 0.5, 900); tone(160, 0.1, 'sine', 0.5, 60); },
-  kick() { noise(0.14, 0.6, 500); tone(110, 0.16, 'sine', 0.6, 45); },
-  block() { tone(1180, 0.08, 'square', 0.16); tone(1760, 0.06, 'square', 0.1, null, 0.02); },
-  whiff() { noise(0.08, 0.18, 1800); },
-  special() { tone(220, 0.35, 'sawtooth', 0.25, 880); noise(0.3, 0.3, 2400); },
-  jump() { tone(300, 0.12, 'sine', 0.15, 520); },
-  ko() {
-    tone(98, 1.4, 'sine', 0.7, 49); tone(147, 1.2, 'sine', 0.4, 73);
-    tone(196, 0.9, 'triangle', 0.3); noise(0.5, 0.25, 300);
-  },
-  round() { tone(660, 0.09, 'square', 0.2); tone(880, 0.14, 'square', 0.2, null, 0.1); },
-  fight() { tone(523, 0.1, 'square', 0.25); tone(784, 0.22, 'square', 0.25, null, 0.1); },
-  cheer() { noise(0.9, 0.35, 1200); noise(0.7, 0.25, 900, 0.15); },
-  select() { tone(740, 0.07, 'triangle', 0.25); tone(988, 0.1, 'triangle', 0.25, null, 0.06); },
-  count() { tone(440, 0.08, 'square', 0.2); },
-};
-
-// Pentatonic pluck loop: C D E G A, two bars, quiet under the fight.
-const SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-const MELODY = [0, 2, 4, 3, 5, 4, 2, 1, 0, 2, 3, 4, 2, 0, -1, -1];
+const SCALE = [262, 294, 330, 392, 440, 523];
 export function startMusic() {
-  if (musicOn || muted) return;
-  const c = ac(); if (!c) return;
-  musicOn = true;
-  let step = 0;
-  const tick = () => {
-    if (!musicOn) return;
-    if (!muted) {
-      const n = MELODY[step % MELODY.length];
-      if (n >= 0) tone(SCALE[n], 0.5, 'triangle', 0.07);
-      if (step % 4 === 0) tone(130.81, 0.6, 'sine', 0.1);
-      if (step % 8 === 4) tone(196, 0.4, 'sine', 0.06);
-    }
-    step += 1;
-    musicTimer = setTimeout(tick, 240);
-  };
-  tick();
+  if (!ctx || muted || musicTimer) return;
+  let i = 0;
+  musicTimer = setInterval(() => {
+    if (muted) return;
+    tone(SCALE[i % SCALE.length], 0.4, 'triangle', 0.05);
+    i += (i % 3 === 2) ? 2 : 1;
+  }, 420);
 }
-export function stopMusic() { musicOn = false; if (musicTimer) clearTimeout(musicTimer); }
+
+export function stopMusic() {
+  if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+}
